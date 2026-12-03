@@ -39,3 +39,33 @@ terraform init
 terraform validate
 terraform plan -var="my_ip=${MY_IP}/32"
 terraform apply -var="my_ip=${MY_IP}/32"
+```
+
+### Verify Connectivity
+```bash
+ssh -i ~/.ssh/azure_lab_key azureadmin@<VM_PUBLIC_IP>
+hostname && uname -m && ip -4 -br addr
+```
+
+### Teardown
+```bash
+terraform destroy -var="my_ip=${MY_IP}/32" -auto-approve
+az group exists --name rg-azure-vnet-vm-lab
+```
+
+## Real-World Troubleshooting & Engineering Decisions
+
+During deployment in `eastus`, Azure returned regional capacity restrictions (`SkuNotAvailable`) for `Standard_B1s` and `Standard_D2s_v3`, alongside 0-core family quota limits (`OperationNotAllowed`) on `standardBasv2Family` and `standardDADSv5Family`.
+
+Rather than manually guessing SKUs or opening support tickets for a lab environment, I wrote a Python script leveraging `az vm list-usage` and `az vm list-skus` to programmatically intersect live regional core quotas against unrestricted 1–2 vCPU SKUs. This identified **`Standard_D1pds_v7`** (ARM64) as immediately available in `eastus`, and I aligned the Terraform `source_image_reference` to Canonical's `22_04-lts-arm64` image for a clean deployment.
+
+## Proof of Deployment
+
+### 1. Deployed Azure Resource Group
+![Azure Resource Group](screenshots/resource-group.png)
+
+### 2. Locked-Down NSG Inbound Rule (`/32` SSH Restriction)
+![NSG Inbound Rules](screenshots/nsg-rule.png)
+
+### 3. SSH & Private Subnet Verification (`aarch64` / `10.0.1.4`)
+![SSH Verification](screenshots/ssh-verification.png)
